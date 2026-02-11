@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Laughter Machine</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @keyframes pulse-ring {
+            0% { transform: scale(.33); }
+            80%, 100% { opacity: 0; }
+        }
+        .pulse-button::before {
+            content: '';
+            position: absolute;
+            display: block;
+            width: 300%;
+            height: 300%;
+            box-sizing: border-box;
+            margin-left: -100%;
+            margin-top: -100%;
+            border-radius: 45px;
+            background-color: #ef4444;
+            animation: pulse-ring 1.25s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+        }
+        .shake {
+            animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both;
+        }
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-1px, 0, 0); }
+            20%, 80% { transform: translate3d(2px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+            40%, 60% { transform: translate3d(4px, 0, 0); }
+        }
+    </style>
+</head>
+<body class="bg-amber-50 min-h-screen flex items-center justify-center font-sans p-4">
+
+    <div class="max-w-md w-full bg-white rounded-3xl shadow-2xl p-8 text-center border-4 border-amber-200">
+        <h1 class="text-4xl font-black text-amber-600 mb-2 uppercase tracking-tighter">Laughter Machine</h1>
+        <p class="text-amber-700 mb-8 font-medium">Warning: May cause spontaneous giggling.</p>
+
+        <!-- Laughter Style Selector -->
+        <div class="grid grid-cols-2 gap-3 mb-8">
+            <button onclick="setStyle('belly')" id="btn-belly" class="style-btn bg-amber-100 text-amber-800 py-2 px-4 rounded-xl font-bold border-2 border-transparent hover:bg-amber-200 transition-all active:scale-95">Belly Laugh</button>
+            <button onclick="setStyle('giggle')" id="btn-giggle" class="style-btn bg-amber-100 text-amber-800 py-2 px-4 rounded-xl font-bold border-2 border-transparent hover:bg-amber-200 transition-all active:scale-95">Giggle</button>
+            <button onclick="setStyle('evil')" id="btn-evil" class="style-btn bg-amber-100 text-amber-800 py-2 px-4 rounded-xl font-bold border-2 border-transparent hover:bg-amber-200 transition-all active:scale-95">Evil Laugh</button>
+            <button onclick="setStyle('snort')" id="btn-snort" class="style-btn bg-amber-100 text-amber-800 py-2 px-4 rounded-xl font-bold border-2 border-transparent hover:bg-amber-200 transition-all active:scale-95">Snort-Laugh</button>
+        </div>
+
+        <!-- Main Button -->
+        <div class="relative flex justify-center items-center h-48 mb-8">
+            <button id="laughBtn" 
+                    class="group relative z-10 w-32 h-32 bg-red-500 hover:bg-red-600 active:bg-red-700 rounded-full shadow-lg flex items-center justify-center transition-all duration-150 transform hover:scale-110 active:scale-90 focus:outline-none">
+                <span class="text-white font-black text-xl select-none">HA!</span>
+            </button>
+            <div id="pulseEffect" class="absolute w-32 h-32 bg-red-400 rounded-full opacity-0 pointer-events-none"></div>
+        </div>
+
+        <!-- Status & Feedback -->
+        <div id="statusBox" class="h-6 text-sm font-semibold text-amber-500 transition-all duration-300">
+            Ready for a laugh?
+        </div>
+
+        <!-- Error Message (Hidden by default) -->
+        <div id="errorBox" class="hidden mt-4 p-3 bg-red-100 text-red-700 text-xs rounded-lg border border-red-200">
+        </div>
+    </div>
+
+    <script>
+        const apiKey = "AIzaSyAwz_jFn8pRqFK24DR4PfX_9ACy8qHxZpE";
+        let currentStyle = 'belly';
+        let isLoading = false;
+
+        const laughBtn = document.getElementById('laughBtn');
+        const statusBox = document.getElementById('statusBox');
+        const errorBox = document.getElementById('errorBox');
+        const pulseEffect = document.getElementById('pulseEffect');
+
+        const styles = {
+            belly: { text: "Hahahaha! Oh man, that's hilarious!", voice: "Puck", intensity: "loud and deep" },
+            giggle: { text: "Tee-hee-hee! He-he-he!", voice: "Kore", intensity: "soft and bubbly" },
+            evil: { text: "Mwahahahaha! Mwa-ha-ha-ha-haaa!", voice: "Fenrir", intensity: "menacing and grand" },
+            snort: { text: "Haha- *snort* -hahahaha!", voice: "Zephyr", intensity: "clumsy and loud" }
+        };
+
+        function setStyle(style) {
+            currentStyle = style;
+            document.querySelectorAll('.style-btn').forEach(btn => {
+                btn.classList.remove('bg-amber-500', 'text-white', 'border-amber-600');
+                btn.classList.add('bg-amber-100', 'text-amber-800');
+            });
+            const activeBtn = document.getElementById(`btn-${style}`);
+            activeBtn.classList.remove('bg-amber-100', 'text-amber-800');
+            activeBtn.classList.add('bg-amber-500', 'text-white', 'border-amber-600');
+        }
+
+        // Initialize default style
+        setStyle('belly');
+
+        laughBtn.addEventListener('click', () => {
+            if (isLoading) return;
+            generateLaughter();
+        });
+
+        async function generateLaughter() {
+            setLoading(true);
+            errorBox.classList.add('hidden');
+            statusBox.innerText = "Generating humor...";
+            
+            const config = styles[currentStyle];
+            const prompt = `Perform a ${config.intensity} laugh: ${config.text}`;
+
+            const payload = {
+                contents: [{ parts: [{ text: prompt }] }],
+                generationConfig: {
+                    responseModalities: ["AUDIO"],
+                    speechConfig: {
+                        voiceConfig: {
+                            prebuiltVoiceConfig: {
+                                voiceName: config.voice
+                            }
+                        }
+                    }
+                },
+                model: "gemini-2.5-flash-preview-tts"
+            };
+
+            try {
+                const response = await fetchWithRetry(
+                    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`,
+                    {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    }
+                );
+
+                const result = await response.json();
+                const audioData = result.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+                const mimeType = result.candidates?.[0]?.content?.parts?.[0]?.inlineData?.mimeType || "audio/L16;rate=24000";
+
+                if (audioData) {
+                    playAudio(audioData, mimeType);
+                    statusBox.innerText = "Success!";
+                    laughBtn.classList.add('shake');
+                    setTimeout(() => laughBtn.classList.remove('shake'), 500);
+                } else {
+                    throw new Error("No audio data received");
+                }
+            } catch (err) {
+                console.error(err);
+                errorBox.innerText = "Failed to tickle the API. Please try again.";
+                errorBox.classList.remove('hidden');
+                statusBox.innerText = "Ready for a laugh?";
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        async function fetchWithRetry(url, options, retries = 5, backoff = 1000) {
+            try {
+                const res = await fetch(url, options);
+                if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
+                return res;
+            } catch (err) {
+                if (retries <= 0) throw err;
+                await new Promise(resolve => setTimeout(resolve, backoff));
+                return fetchWithRetry(url, options, retries - 1, backoff * 2);
+            }
+        }
+
+        function setLoading(state) {
+            isLoading = state;
+            if (state) {
+                laughBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                pulseEffect.classList.add('pulse-button');
+            } else {
+                laughBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                pulseEffect.classList.remove('pulse-button');
+            }
+        }
+
+        function playAudio(base64Data, mimeType) {
+            const sampleRateMatch = mimeType.match(/rate=(\d+)/);
+            const sampleRate = sampleRateMatch ? parseInt(sampleRateMatch[1]) : 24000;
+            
+            const binaryString = window.atob(base64Data);
+            const len = binaryString.length;
+            const bytes = new Uint8Array(len);
+            for (let i = 0; i < len; i++) {
+                bytes[i] = binaryString.charCodeAt(i);
+            }
+
+            const wavBuffer = pcmToWav(bytes.buffer, sampleRate);
+            const blob = new Blob([wavBuffer], { type: 'audio/wav' });
+            const url = URL.createObjectURL(blob);
+            const audio = new Audio(url);
+            audio.play();
+        }
+
+        function pcmToWav(pcmBuffer, sampleRate) {
+            const numOfChannels = 1;
+            const bytesPerSample = 2;
+            const dataSize = pcmBuffer.byteLength;
+            const headerSize = 44;
+            const totalSize = headerSize + dataSize;
+            const buffer = new ArrayBuffer(totalSize);
+            const view = new DataView(buffer);
+
+            const writeString = (offset, string) => {
+                for (let i = 0; i < string.length; i++) {
+                    view.setUint8(offset + i, string.charCodeAt(i));
+                }
+            };
+
+            writeString(0, 'RIFF');
+            view.setUint32(4, totalSize - 8, true);
+            writeString(8, 'WAVE');
+            writeString(12, 'fmt ');
+            view.setUint32(16, 16, true);
+            view.setUint16(20, 1, true);
+            view.setUint16(22, numOfChannels, true);
+            view.setUint32(24, sampleRate, true);
+            view.setUint32(28, sampleRate * numOfChannels * bytesPerSample, true);
+            view.setUint16(32, numOfChannels * bytesPerSample, true);
+            view.setUint16(34, 16, true);
+            writeString(36, 'data');
+            view.setUint32(40, dataSize, true);
+
+            const pcmView = new Int16Array(pcmBuffer);
+            for (let i = 0; i < pcmView.length; i++) {
+                view.setInt16(44 + i * 2, pcmView[i], true);
+            }
+
+            return buffer;
+        }
+    </script>
+</body>
+</html>
